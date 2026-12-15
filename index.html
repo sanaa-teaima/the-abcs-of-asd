@@ -26,6 +26,7 @@
     }
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html{scroll-behavior:smooth}
   @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none!important} }
   body{
@@ -322,7 +323,13 @@
   }
   .pic-dialog .pic-hint{margin-top:14px; color:var(--muted); font-size:15.5px}
   .pic-dialog .pic-hint .ar{display:block; margin-top:4px; text-align:start}
+  .pic-dialog .pic-inapp{
+    margin-top:16px; background:var(--gold-soft); border:1.5px solid var(--gold);
+    border-radius:14px; padding:14px 16px; font-size:15.5px; font-weight:600;
+  }
+  .pic-dialog .pic-inapp .ar{display:block; margin-top:4px; text-align:start}
   .pic-dialog .pic-actions{display:flex; gap:11px; flex-wrap:wrap; margin-top:18px}
+  .pic-dialog .pic-actions .btn{flex:1 1 150px}
   .pic-dialog .pic-status{margin-top:12px; font-weight:600; font-size:15px; min-height:24px; color:var(--gold-deep)}
   @media (prefers-color-scheme: dark){ .pic-dialog .pic-status{color:var(--gold)} }
 
@@ -860,13 +867,20 @@
   <h3 id="pic-title"><span class="en" id="pic-title-en">Your picture is ready</span><span class="ar" id="pic-title-ar">صورتكِ جاهزة</span></h3>
   <button class="pic-close" type="button" id="pic-close" aria-label="Close / إغلاق">✕</button>
   <img id="pic-img" alt="Your generated picture / الصورة التي صمّمتِها" />
+  <p class="pic-inapp" id="pic-inapp" hidden>
+    <span class="en">You're inside the Facebook / Instagram browser, which often blocks downloads and sharing. Press and hold the picture and choose <strong>Save image</strong> — or tap <strong>⋮</strong> at the top, choose <strong>Open in browser</strong>, and make the schedule again there.</span>
+    <span class="ar">أنتِ الآن داخل متصفح فيسبوك أو إنستغرام، وهو يمنع التحميل والمشاركة في كثير من الأحيان. اضغطي مطولًا على الصورة واختاري <strong>«حفظ الصورة»</strong>، أو اضغطي علامة <strong>⋮</strong> في الأعلى واختاري <strong>«فتح في المتصفح»</strong> ثم صمّمي الجدول هناك من جديد.</span>
+  </p>
   <p class="pic-hint">
-    <span class="en">Tap <strong>Save picture</strong>. If nothing downloads — as happens inside Facebook or Instagram — press and hold the picture above, then choose <strong>Save image</strong> or <strong>Download image</strong>.</span>
-    <span class="ar">اضغطي <strong>«حفظ الصورة»</strong>. وإذا لم تُحمَّل الصورة — كما يحدث داخل فيسبوك أو إنستغرام — فاضغطي مطولًا على الصورة أعلاه، ثم اختاري <strong>«حفظ الصورة»</strong> أو <strong>«تنزيل الصورة»</strong>.</span>
+    <span class="en">Tap <strong>Save picture</strong>, or press and hold the picture and choose <strong>Save image</strong>. To send it on WhatsApp or Facebook, tap <strong>Copy picture</strong>, open the chat or post, press and hold where you type, and choose <strong>Paste</strong>.</span>
+    <span class="ar">اضغطي <strong>«حفظ الصورة»</strong>، أو اضغطي مطولًا على الصورة واختاري <strong>«حفظ الصورة»</strong>. ولإرسالها عبر واتساب أو فيسبوك اضغطي <strong>«نسخ الصورة»</strong>، ثم افتحي المحادثة أو المنشور واضغطي مطولًا في مكان الكتابة واختاري <strong>«لصق»</strong>.</span>
   </p>
   <div class="pic-actions">
     <a class="btn btn-gold" id="pic-save" href="#" download="abcs-picture.png"><span class="en">Save picture</span><span class="ar">حفظ الصورة</span></a>
-    <button class="btn btn-outline" type="button" id="pic-share" hidden><span class="en">Share / send</span><span class="ar">مشاركة / إرسال</span></button>
+    <button class="btn btn-outline" type="button" id="pic-share" hidden><span class="en">Share picture</span><span class="ar">مشاركة الصورة</span></button>
+    <button class="btn btn-outline" type="button" id="pic-copy"><span class="en">Copy picture</span><span class="ar">نسخ الصورة</span></button>
+    <a class="btn btn-outline" id="pic-open" href="#" target="_blank" rel="noopener"><span class="en">Open picture alone</span><span class="ar">فتح الصورة وحدها</span></a>
+    <button class="btn btn-outline" type="button" id="pic-link"><span class="en">Copy site link</span><span class="ar">نسخ رابط الموقع</span></button>
     <button class="btn btn-outline" type="button" id="pic-done"><span class="en">Close</span><span class="ar">إغلاق</span></button>
   </div>
   <p class="pic-status" id="pic-status" aria-live="polite"></p>
@@ -1010,10 +1024,14 @@
   function copyText(text, done){
     function fallback(){
       var ta = document.createElement("textarea");
-      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0";
       document.body.appendChild(ta); ta.select();
-      try{ document.execCommand("copy"); done(true); }catch(e){ done(false); }
+      try{ ta.setSelectionRange(0, text.length); }catch(e){}
+      var ok = false;
+      try{ ok = document.execCommand("copy"); }catch(e){ ok = false; }
       document.body.removeChild(ta);
+      done(ok);
     }
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ done(true); }, fallback);
@@ -1081,74 +1099,110 @@
       ctx.fillText(item.ar, x + w / 2, y + h * 0.91, w - 18);
     }
   }
-  /* Show the finished picture in a dialog with a real Save link.
-     A programmatic blob download is silently ignored by the Facebook /
-     Instagram in-app browser (where most mothers open this site), so the
-     picture itself must be on screen: Save works in a normal browser,
-     Share works where the system share sheet accepts files, and a
-     long-press on the picture saves it inside an in-app browser. */
+  /* Show the finished picture in a dialog. Most mothers open this site
+     inside the Facebook / Instagram in-app browser, which silently
+     ignores blob downloads, cannot long-press-save a blob: image, and
+     resolves navigator.share({files}) without ever showing a share
+     sheet. So: the picture on screen, the Save link and the
+     open-alone link all use a data: URL (long-press can save that),
+     the Share button appears only where file sharing is really
+     supported outside those in-app browsers, and Copy picture puts
+     the PNG on the clipboard to paste into WhatsApp / Facebook.
+     No status message ever claims a download or share happened —
+     the browser gives no such confirmation. */
+  var SITE_URL = "https://sanaa-teaima.github.io/the-abcs-of-asd/";
+  var IN_APP_BROWSER = /FBAN|FBAV|FB_IAB|Instagram/i.test(navigator.userAgent || "");
   var picDialog = document.getElementById("pic-dialog");
   var picImg = document.getElementById("pic-img");
   var picSave = document.getElementById("pic-save");
   var picShare = document.getElementById("pic-share");
+  var picCopy = document.getElementById("pic-copy");
+  var picOpen = document.getElementById("pic-open");
   var picStatus = document.getElementById("pic-status");
   var picFile = null;
-  var picUrls = [];
+  var picBlob = null;
+  var picDataUrl = "";
 
-  function releasePicUrlsLater(){
-    var urls = picUrls; picUrls = [];
-    /* Keep the blob alive well past a slow phone's download start. */
-    setTimeout(function(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); }, 120000);
-  }
   function closePicDialog(){
     if(picDialog.open && picDialog.close) picDialog.close();
     else picDialog.removeAttribute("open");
-    releasePicUrlsLater();
   }
   document.getElementById("pic-close").addEventListener("click", closePicDialog);
   document.getElementById("pic-done").addEventListener("click", closePicDialog);
-  picDialog.addEventListener("cancel", releasePicUrlsLater);
   picSave.addEventListener("click", function(){
     /* The browser gives no confirmation, so never claim it downloaded. */
-    picStatus.textContent = "If the picture didn't download, press and hold it above and choose Save image · إذا لم تُحمَّل الصورة، فاضغطي عليها مطولًا واختاري «حفظ الصورة»";
+    picStatus.textContent = "Check your Downloads or Photos. If nothing arrived, press and hold the picture above and choose Save image · تحققي من التنزيلات أو الصور، وإذا لم يصلكِ شيء فاضغطي على الصورة مطولًا واختاري «حفظ الصورة»";
   });
+  function canSharePicFile(){
+    return !IN_APP_BROWSER && !!picFile && !!navigator.share &&
+      !!navigator.canShare && navigator.canShare({files:[picFile]});
+  }
   picShare.addEventListener("click", function(){
-    if(!picFile || !navigator.share) return;
+    if(!canSharePicFile()){
+      picStatus.textContent = "Sharing isn't available in this browser — tap Copy picture and paste it into WhatsApp or Facebook · المشاركة غير متاحة في هذا المتصفح، فاضغطي «نسخ الصورة» والصقيها في واتساب أو فيسبوك";
+      return;
+    }
     navigator.share({files:[picFile], title:"The ABCs of ASD"}).then(function(){
-      picStatus.textContent = "Shared ✓ · تمت المشاركة";
+      picStatus.textContent = "If no share menu appeared, tap Copy picture and paste it into WhatsApp or Facebook · إذا لم تظهر قائمة المشاركة فاضغطي «نسخ الصورة» والصقيها في واتساب أو فيسبوك";
     }, function(err){
       if(err && err.name === "AbortError") return;
-      picStatus.textContent = "Sharing didn't work here — press and hold the picture and choose Save image · تعذّرت المشاركة هنا، فاضغطي على الصورة مطولًا واختاري «حفظ الصورة»";
+      picStatus.textContent = "Sharing didn't work here — tap Copy picture and paste it into WhatsApp or Facebook · تعذّرت المشاركة هنا، فاضغطي «نسخ الصورة» والصقيها في واتساب أو فيسبوك";
+    });
+  });
+  picCopy.addEventListener("click", function(){
+    function failed(){
+      picStatus.textContent = "Copying the picture didn't work in this browser — press and hold the picture and choose Save image, then send the saved picture · تعذّر نسخ الصورة في هذا المتصفح، فاضغطي على الصورة مطولًا واختاري «حفظ الصورة» ثم أرسلي الصورة المحفوظة";
+    }
+    if(!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write){ failed(); return; }
+    var blobPromise = picBlob ? Promise.resolve(picBlob)
+      : fetch(picDataUrl).then(function(r){ return r.blob(); });
+    navigator.clipboard.write([new ClipboardItem({"image/png": blobPromise})]).then(function(){
+      picStatus.textContent = "Picture copied ✓ Now open WhatsApp or Facebook, press and hold where you type, and choose Paste · تم نسخ الصورة، افتحي الآن واتساب أو فيسبوك واضغطي مطولًا في مكان الكتابة واختاري «لصق»";
+    }, failed);
+  });
+  document.getElementById("pic-link").addEventListener("click", function(){
+    copyText(SITE_URL, function(ok){
+      picStatus.textContent = ok
+        ? "Site link copied ✓ · تم نسخ رابط الموقع: " + SITE_URL
+        : "Copy didn't work here — the site link is " + SITE_URL + " · تعذّر النسخ هنا، ورابط الموقع هو " + SITE_URL;
     });
   });
 
   function saveCanvas(canvas, filename, okMsg, titleEn, titleAr){
-    function present(url, file){
-      releasePicUrlsLater();
-      if(url.indexOf("blob:") === 0) picUrls.push(url);
+    var dataUrl = "";
+    try{ dataUrl = canvas.toDataURL("image/png"); }catch(e){ dataUrl = ""; }
+    function present(blob, file){
+      picBlob = blob;
       picFile = file;
+      picDataUrl = dataUrl;
       document.getElementById("pic-title-en").textContent = titleEn || "Your picture is ready";
       document.getElementById("pic-title-ar").textContent = titleAr || "صورتكِ جاهزة";
-      picImg.src = url;
-      picSave.href = url;
+      /* data: URL everywhere a person touches: an in-app browser can
+         long-press-save it, unlike a blob: URL. */
+      picImg.src = dataUrl;
+      picSave.href = dataUrl;
       picSave.setAttribute("download", filename);
+      picOpen.href = dataUrl;
       picStatus.textContent = "";
-      var canShareFile = !!(file && navigator.canShare && navigator.canShare({files:[file]}));
-      picShare.hidden = !canShareFile;
+      document.getElementById("pic-inapp").hidden = !IN_APP_BROWSER;
+      picShare.hidden = !canSharePicFile();
       if(picDialog.showModal){ if(!picDialog.open) picDialog.showModal(); }
       else picDialog.setAttribute("open", "");
       picSave.focus();
       if(okMsg) setStatus(okMsg);
     }
     function done(blob){
-      if(!blob){
-        try{ present(canvas.toDataURL("image/png"), null); }
-        catch(e){ setStatus("The picture couldn't be made in this browser · تعذّر إنشاء الصورة في هذا المتصفح"); }
+      if(!dataUrl && !blob){
+        setStatus("The picture couldn't be made in this browser · تعذّر إنشاء الصورة في هذا المتصفح");
         return;
       }
+      if(!dataUrl && blob){
+        /* Extremely old browser: fall back to a blob URL for display. */
+        dataUrl = URL.createObjectURL(blob);
+      }
       var file = null;
-      try{ file = new File([blob], filename, {type:"image/png"}); }catch(e){ file = null; }
-      present(URL.createObjectURL(blob), file);
+      if(blob){ try{ file = new File([blob], filename, {type:"image/png"}); }catch(e){ file = null; } }
+      present(blob, file);
     }
     if(canvas.toBlob) canvas.toBlob(done, "image/png");
     else done(null);
