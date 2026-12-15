@@ -301,6 +301,31 @@
   .status{margin-top:14px; font-weight:600; font-size:15px; min-height:24px; color:var(--gold-deep)}
   @media (prefers-color-scheme: dark){ .status{color:var(--gold)} }
 
+  /* ---------- Picture save dialog ---------- */
+  .pic-dialog{
+    border:1px solid var(--line); border-radius:var(--radius); background:var(--paper); color:var(--ink);
+    padding:22px; width:min(560px,calc(100% - 28px)); max-height:calc(100dvh - 28px); overflow:auto;
+    box-shadow:var(--shadow);
+    padding-bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .pic-dialog::backdrop{background:rgba(10,25,48,.62)}
+  .pic-dialog h3{font-size:22px; padding-inline-end:48px}
+  .pic-dialog h3 .ar{display:block; font-size:17px; color:var(--muted); margin-top:3px; text-align:start; font-weight:600}
+  .pic-dialog .pic-close{
+    position:absolute; top:14px; inset-inline-end:14px; width:44px; height:44px; border-radius:50%;
+    border:1.5px solid var(--gold); background:transparent; font-size:17px; line-height:1;
+  }
+  .pic-dialog img{
+    width:100%; max-height:52dvh; object-fit:contain; margin-top:16px;
+    border:1.5px solid var(--line); border-radius:14px; background:#FAF6EE;
+    -webkit-touch-callout:default;
+  }
+  .pic-dialog .pic-hint{margin-top:14px; color:var(--muted); font-size:15.5px}
+  .pic-dialog .pic-hint .ar{display:block; margin-top:4px; text-align:start}
+  .pic-dialog .pic-actions{display:flex; gap:11px; flex-wrap:wrap; margin-top:18px}
+  .pic-dialog .pic-status{margin-top:12px; font-weight:600; font-size:15px; min-height:24px; color:var(--gold-deep)}
+  @media (prefers-color-scheme: dark){ .pic-dialog .pic-status{color:var(--gold)} }
+
   /* ---------- Daily updates / FAQ / Footer ---------- */
   .updates{background:var(--navy); color:#F7EFDB; position:relative; overflow:hidden}
   .updates::before{content:""; position:absolute; width:2px; height:640px; background:var(--gold); opacity:.45; transform:rotate(38deg); left:4%; top:-220px}
@@ -829,6 +854,24 @@
   </div>
 </footer>
 
+<!-- Generated pictures are shown here so they can be saved even inside the
+     Facebook / Instagram in-app browser, which silently ignores blob downloads. -->
+<dialog class="pic-dialog" id="pic-dialog" aria-labelledby="pic-title">
+  <h3 id="pic-title"><span class="en" id="pic-title-en">Your picture is ready</span><span class="ar" id="pic-title-ar">صورتكِ جاهزة</span></h3>
+  <button class="pic-close" type="button" id="pic-close" aria-label="Close / إغلاق">✕</button>
+  <img id="pic-img" alt="Your generated picture / الصورة التي صمّمتِها" />
+  <p class="pic-hint">
+    <span class="en">Tap <strong>Save picture</strong>. If nothing downloads — as happens inside Facebook or Instagram — press and hold the picture above, then choose <strong>Save image</strong> or <strong>Download image</strong>.</span>
+    <span class="ar">اضغطي <strong>«حفظ الصورة»</strong>. وإذا لم تُحمَّل الصورة — كما يحدث داخل فيسبوك أو إنستغرام — فاضغطي مطولًا على الصورة أعلاه، ثم اختاري <strong>«حفظ الصورة»</strong> أو <strong>«تنزيل الصورة»</strong>.</span>
+  </p>
+  <div class="pic-actions">
+    <a class="btn btn-gold" id="pic-save" href="#" download="abcs-picture.png"><span class="en">Save picture</span><span class="ar">حفظ الصورة</span></a>
+    <button class="btn btn-outline" type="button" id="pic-share" hidden><span class="en">Share / send</span><span class="ar">مشاركة / إرسال</span></button>
+    <button class="btn btn-outline" type="button" id="pic-done"><span class="en">Close</span><span class="ar">إغلاق</span></button>
+  </div>
+  <p class="pic-status" id="pic-status" aria-live="polite"></p>
+</dialog>
+
 <script>
 (function(){
   "use strict";
@@ -1038,23 +1081,77 @@
       ctx.fillText(item.ar, x + w / 2, y + h * 0.91, w - 18);
     }
   }
-  function saveCanvas(canvas, filename, okMsg){
-    function done(blob){
-      if(!blob){ setStatus("Download didn't work in this browser · تعذّر التحميل في هذا المتصفح"); return; }
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement("a");
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  /* Show the finished picture in a dialog with a real Save link.
+     A programmatic blob download is silently ignored by the Facebook /
+     Instagram in-app browser (where most mothers open this site), so the
+     picture itself must be on screen: Save works in a normal browser,
+     Share works where the system share sheet accepts files, and a
+     long-press on the picture saves it inside an in-app browser. */
+  var picDialog = document.getElementById("pic-dialog");
+  var picImg = document.getElementById("pic-img");
+  var picSave = document.getElementById("pic-save");
+  var picShare = document.getElementById("pic-share");
+  var picStatus = document.getElementById("pic-status");
+  var picFile = null;
+  var picUrls = [];
+
+  function releasePicUrlsLater(){
+    var urls = picUrls; picUrls = [];
+    /* Keep the blob alive well past a slow phone's download start. */
+    setTimeout(function(){ urls.forEach(function(u){ URL.revokeObjectURL(u); }); }, 120000);
+  }
+  function closePicDialog(){
+    if(picDialog.open && picDialog.close) picDialog.close();
+    else picDialog.removeAttribute("open");
+    releasePicUrlsLater();
+  }
+  document.getElementById("pic-close").addEventListener("click", closePicDialog);
+  document.getElementById("pic-done").addEventListener("click", closePicDialog);
+  picDialog.addEventListener("cancel", releasePicUrlsLater);
+  picSave.addEventListener("click", function(){
+    /* The browser gives no confirmation, so never claim it downloaded. */
+    picStatus.textContent = "If the picture didn't download, press and hold it above and choose Save image · إذا لم تُحمَّل الصورة، فاضغطي عليها مطولًا واختاري «حفظ الصورة»";
+  });
+  picShare.addEventListener("click", function(){
+    if(!picFile || !navigator.share) return;
+    navigator.share({files:[picFile], title:"The ABCs of ASD"}).then(function(){
+      picStatus.textContent = "Shared ✓ · تمت المشاركة";
+    }, function(err){
+      if(err && err.name === "AbortError") return;
+      picStatus.textContent = "Sharing didn't work here — press and hold the picture and choose Save image · تعذّرت المشاركة هنا، فاضغطي على الصورة مطولًا واختاري «حفظ الصورة»";
+    });
+  });
+
+  function saveCanvas(canvas, filename, okMsg, titleEn, titleAr){
+    function present(url, file){
+      releasePicUrlsLater();
+      if(url.indexOf("blob:") === 0) picUrls.push(url);
+      picFile = file;
+      document.getElementById("pic-title-en").textContent = titleEn || "Your picture is ready";
+      document.getElementById("pic-title-ar").textContent = titleAr || "صورتكِ جاهزة";
+      picImg.src = url;
+      picSave.href = url;
+      picSave.setAttribute("download", filename);
+      picStatus.textContent = "";
+      var canShareFile = !!(file && navigator.canShare && navigator.canShare({files:[file]}));
+      picShare.hidden = !canShareFile;
+      if(picDialog.showModal){ if(!picDialog.open) picDialog.showModal(); }
+      else picDialog.setAttribute("open", "");
+      picSave.focus();
       if(okMsg) setStatus(okMsg);
+    }
+    function done(blob){
+      if(!blob){
+        try{ present(canvas.toDataURL("image/png"), null); }
+        catch(e){ setStatus("The picture couldn't be made in this browser · تعذّر إنشاء الصورة في هذا المتصفح"); }
+        return;
+      }
+      var file = null;
+      try{ file = new File([blob], filename, {type:"image/png"}); }catch(e){ file = null; }
+      present(URL.createObjectURL(blob), file);
     }
     if(canvas.toBlob) canvas.toBlob(done, "image/png");
-    else{
-      var a = document.createElement("a");
-      a.href = canvas.toDataURL("image/png"); a.download = filename;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      if(okMsg) setStatus(okMsg);
-    }
+    else done(null);
   }
   function cardsPicture(opts){
     var W = 1240, pad = 48, gap = 22, cols = opts.cols || 4;
@@ -1073,7 +1170,7 @@
       drawCard(ctx, x, y, cw, ch, item, i, opts.numbered);
     });
     drawFooter(ctx, W, H - 38);
-    saveCanvas(canvas, opts.filename, opts.okMsg);
+    saveCanvas(canvas, opts.filename, opts.okMsg, opts.labelEn, opts.labelAr);
   }
   function firstThenPicture(){
     var W = 1240, H = 1180, pad = 48;
@@ -1113,7 +1210,7 @@
       drawCard(ctx, x, y, cw, ch, item, i, false);
     });
     drawFooter(ctx, W, H - 34);
-    saveCanvas(canvas, "abcs-first-then-board.png", null);
+    saveCanvas(canvas, "abcs-first-then-board.png", null, "First / Then board", "لوحة أولًا / ثم");
   }
 
   var FEELINGS = [
@@ -1130,12 +1227,14 @@
       if(kind === "first-then") firstThenPicture();
       else if(kind === "feelings") cardsPicture({
         title:"I FEEL…", subtitle:"أنا أشعر…", items:FEELINGS, cols:3,
-        filename:"abcs-feelings-cards.png", numbered:false, okMsg:null
+        filename:"abcs-feelings-cards.png", numbered:false, okMsg:null,
+        labelEn:"Feelings cards", labelAr:"بطاقات المشاعر"
       });
       else if(kind === "morning") cardsPicture({
         title:"MY MORNING", subtitle:"صباحي", cols:4, numbered:true,
         items:PRESETS.morning.map(function(id){ return byId[id]; }),
-        filename:"abcs-morning-routine.png", okMsg:null
+        filename:"abcs-morning-routine.png", okMsg:null,
+        labelEn:"Morning routine strip", labelAr:"شريط الروتين الصباحي"
       });
     });
   });
@@ -1148,7 +1247,8 @@
       subtitle: title ? "جدولي البصري" : "يومي",
       items: sequence, cols: sequence.length > 6 ? 4 : 3, numbered:true,
       filename:"abcs-visual-schedule.png",
-      okMsg:"Picture downloaded ✓ Print it or keep it on your phone · تم تحميل الصورة، اطبعيها أو احتفظي بها على هاتفكِ"
+      labelEn:"Your visual schedule", labelAr:"جدولكِ البصري",
+      okMsg:"Your picture is ready — tap Save picture · صورتكِ جاهزة، اضغطي «حفظ الصورة»"
     });
   });
 
