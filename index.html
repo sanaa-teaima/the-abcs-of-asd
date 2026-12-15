@@ -409,6 +409,20 @@
     .updates,footer,.hero{-webkit-print-color-adjust:exact; print-color-adjust:exact}
   }
 </style>
+<script>
+(function(){
+  try{
+    var ua=navigator.userAgent||'';
+    var inApp=/FBAN|FBAV|FB_IAB|Instagram/i.test(ua);
+    var android=/Android/i.test(ua);
+    if(inApp&&android&&!sessionStorage.getItem('extBrowserTried')){
+      sessionStorage.setItem('extBrowserTried','1');
+      var url='https://sanaa-teaima.github.io/the-abcs-of-asd/';
+      location.href='intent://sanaa-teaima.github.io/the-abcs-of-asd/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(url)+';end';
+    }
+  }catch(e){}
+})();
+</script>
 </head>
 <body data-lang="both">
 
