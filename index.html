@@ -1241,5 +1241,21 @@
 
 })();
 </script>
+<script>
+(function(){
+  try{
+    new Image().src='https://hits.sh/sanaa-teaima.github.io/the-abcs-of-asd/visit.svg';
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      var el=t&&t.closest?t.closest('button,a'):null;
+      if(!el)return;
+      var txt=(el.textContent||'').toLowerCase();
+      if(txt.indexOf('download')>-1||txt.indexOf('save picture')>-1||txt.indexOf('تحميل')>-1||txt.indexOf('احفظي')>-1){
+        new Image().src='https://hits.sh/sanaa-teaima.github.io/the-abcs-of-asd/download.svg';
+      }
+    },true);
+  }catch(e){}
+})();
+</script>
 </body>
 </html>
